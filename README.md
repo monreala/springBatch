@@ -1,6 +1,13 @@
 # Spring Batch — импорт CSV в БД и экспорт из двух таблиц в CSV
 
-Учебный проект на **Spring Boot 3 + Spring Batch 5**, показывающий полный цикл пакетной обработки:
+Учебный проект на **Spring Boot 3 + Spring Batch 5**, показывающий полный цикл пакетной обработки: Goal: To be able to create and modify Vaadin Views and UI elements, use data binding
+
+Task:   Create Model-View-Presenter (MVP) pattern application to interact with DB
+
+Evaluation: Code review with questions
+
+Resources:
+https://vaadin.com/docs/-/part/framework/advanced/advanced-architecture.html
 
 1. **Job импорта** читает большой CSV-файл, валидирует каждую строку, пишет её в базу данных, а затем перемещает обработанный файл в архив.
 2. **Job экспорта** читает данные из **двух** таблиц БД (JOIN + агрегация) и выгружает итог в плоский CSV-файл.
