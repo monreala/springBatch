@@ -1,0 +1,17 @@
+{
+  "jobName": "processEsitoCsvJob",
+  "jobXmlFile": "job-process-esito-csv.xml",
+  "jarName": "c-bon-0.0.1.jar",
+  "params": {
+    "input.file.path": {
+      "value": "C:/projects/c-bon/data/in/INVIO_AZIPR_TNB_20250904.csv",
+      "type": "STRING",
+      "description": "Путь к CSV файлу с результатами отработки (esito)"
+    },
+    "archive.folder.path": {
+      "value": "C:/projects/c-bon/data/archive/",
+      "type": "STRING",
+      "description": "Папка, куда переместить файл после успешной обработки"
+    }
+  }
+}

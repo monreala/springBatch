@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:batch="http://www.springframework.org/schema/batch"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+           http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+           http://www.springframework.org/schema/batch http://www.springframework.org/schema/batch/spring-batch.xsd">
+
+    <!-- ======================================================= -->
+    <!--  JOB: читаем CSV с esito и шлём сигналы OK/KO в Kogito   -->
+    <!-- ======================================================= -->
+    <batch:job id="processEsitoCsvJob">
+
+        <!-- ШАГ 1: читаем CSV чанками и шлём сигналы -->
+        <batch:step id="readCsvAndSendSignalsStep" next="moveProcessedFileStep">
+            <batch:tasklet>
+                <!--
+                  commit-interval=100 — компромисс. Помни: сигналы уже улетели в
+                  Kogito ДО коммита чанка. Если 100-я строка упадёт, чанк
+                  откатится и при retry первые 99 сигналов уйдут повторно →
+                  нужна идемпотентность на стороне сервиса (см. KogitoSignalRestService).
+                -->
+                <batch:chunk reader="csvFileReader" writer="kogitoSignalWriter" commit-interval="100"/>
+            </batch:tasklet>
+        </batch:step>
+
+        <!-- ШАГ 2: архивируем обработанный файл -->
+        <batch:step id="moveProcessedFileStep">
+            <batch:tasklet ref="archiveFileTasklet"/>
+        </batch:step>
+
+    </batch:job>
+
+    <!-- ======================================================= -->
+    <!--  READER                                                 -->
+    <!-- ======================================================= -->
+    <bean id="csvFileReader" class="org.springframework.batch.item.file.FlatFileItemReader" scope="step">
+        <property name="resource" value="file:#{jobParameters['input.file.path']}"/>
+        <property name="linesToSkip" value="1"/>            <!-- строка заголовков -->
+        <!-- Итальянские файлы часто в windows-1252/ISO-8859-1. Проверь на реальном
+             файле: не тот charset = кракозябры в NomeAderente/DettaglioEsito. -->
+        <property name="encoding" value="UTF-8"/>
+
+        <property name="lineMapper">
+            <bean class="org.springframework.batch.item.file.mapping.DefaultLineMapper">
+                <property name="lineTokenizer">
+                    <bean class="org.springframework.batch.item.file.transform.DelimitedLineTokenizer">
+                        <property name="delimiter" value=";"/>
+                        <!-- Кавычки спасают, если DettaglioEsito обёрнут в "...". Если
+                             свободный текст НЕ квотится и может содержать ';' — это
+                             сломает разбор, чинить надо на стороне источника. -->
+                        <property name="quoteCharacter" value="&quot;"/>
+                        <!--
+                          Имена = имена полей EsitoRecord (без пробелов), а не
+                          человекочитаемые заголовки. Порядок строго как колонки в файле.
+                        -->
+                        <property name="names"
+                                  value="dataElaborazione,archivio,numeroPratica,nomeDocumentoPdf,cognomeAderente,nomeAderente,codiceFiscale,tipologiaLavorazione,numeroMandato,esito,dettaglioEsito"/>
+                    </bean>
+                </property>
+                <!-- Типизированный маппинг в EsitoRecord вместо Map<String,Object>. -->
+                <property name="fieldSetMapper">
+                    <bean class="org.springframework.batch.item.file.mapping.BeanWrapperFieldSetMapper">
+                        <property name="targetType" value="it.gepo.bon.jobs.model.EsitoRecord"/>
+                    </bean>
+                </property>
+            </bean>
+        </property>
+    </bean>
+
+    <!-- ======================================================= -->
+    <!--  ARCHIVE TASKLET (из платформы engine)                  -->
+    <!--  ВНИМАНИЕ: имя класса и его property (sourceFile/        -->
+    <!--  destinationFolder/overwrite) — ДОГАДКА из переписки.    -->
+    <!--  Сверься с реальным engine-support перед запуском.       -->
+    <!-- ======================================================= -->
+    <bean id="archiveFileTasklet" class="it.gepo.engine.support.tasklet.FileMoveTasklet" scope="step">
+        <property name="sourceFile" value="#{jobParameters['input.file.path']}"/>
+        <property name="destinationFolder" value="#{jobParameters['archive.folder.path']}"/>
+        <property name="overwrite" value="true"/>
+    </bean>
+
+</beans>
